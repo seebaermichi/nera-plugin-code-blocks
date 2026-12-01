@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { assertCoreVersion, coreVersion, satisfies } from '../src/guard.js'
-import { tempDir } from './helpers.js'
+import { tempDir } from '@nera-static/test-utils'
 
 describe('core version guard (D7)', () => {
     it('compares versions', () => {

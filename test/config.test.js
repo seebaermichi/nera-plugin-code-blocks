@@ -1,26 +1,22 @@
 import path from 'node:path'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { captureConsole, tempDir, writeFiles } from '@nera-static/test-utils'
 import { defaults, loadConfig, normalizeConfig } from '../src/config.js'
-import { tempDir, write } from './helpers.js'
 
-let warn
+let warnings
 
 beforeEach(() => {
-    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
-})
-
-afterEach(() => {
-    vi.restoreAllMocks()
+    warnings = captureConsole('warn')
 })
 
 describe('normalizeConfig', () => {
     it('returns the defaults for an empty config', () => {
         expect(normalizeConfig({})).toEqual(defaults())
         expect(normalizeConfig(null)).toEqual(defaults())
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
-    it('defaults match the ROADMAP configuration', () => {
+    it('defaults match the documented configuration', () => {
         expect(defaults()).toEqual({
             bar: 'always',
             copy_button: true,
@@ -69,17 +65,17 @@ describe('normalizeConfig', () => {
         ['highlighter_options', []],
     ])('warns and falls back for an invalid %s', (key, value) => {
         expect(normalizeConfig({ [key]: value })[key]).toEqual(defaults()[key])
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining(`invalid ${key}`))
+        expect(warnings()).toContainEqual(expect.stringContaining(`invalid ${key}`))
     })
 
     it('treats an empty key as absent', () => {
         expect(normalizeConfig({ bar: null }).bar).toBe('always')
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 
     it('warns about unknown keys and labels', () => {
         normalizeConfig({ colour: 'red', labels: { en: { paste: 'x' }, de: 'nope' } })
-        const messages = warn.mock.calls.map((c) => c[0]).join('\n')
+        const messages = warnings().join('\n')
         expect(messages).toMatch(/unknown key "colour"/)
         expect(messages).toMatch(/labels\.en\.paste/)
         expect(messages).toMatch(/labels\.de, expected a mapping/)
@@ -87,7 +83,7 @@ describe('normalizeConfig', () => {
 
     it('warns about a top level that is not a mapping', () => {
         expect(normalizeConfig(['x'])).toEqual(defaults())
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining('top level'))
+        expect(warnings()).toContainEqual(expect.stringContaining('top level'))
     })
 })
 
@@ -97,28 +93,24 @@ describe('loadConfig', () => {
     })
 
     it('reads config/code-blocks.yaml from the site root', () => {
-        const root = tempDir()
-        write(path.join(root, 'config', 'code-blocks.yaml'), 'bar: never\nassets: false\n')
+        const root = writeFiles(tempDir(), { 'config/code-blocks.yaml': 'bar: never\nassets: false\n' })
         expect(loadConfig({ cwd: root })).toMatchObject({ bar: 'never', assets: false })
     })
 
     it('honours app.folders.config', () => {
-        const root = tempDir()
-        write(path.join(root, 'settings', 'code-blocks.yaml'), 'bar: auto\n')
+        const root = writeFiles(tempDir(), { 'settings/code-blocks.yaml': 'bar: auto\n' })
         expect(loadConfig({ cwd: root, app: { folders: { config: 'settings' } } }).bar).toBe('auto')
     })
 
     it('reads a comment-only file as empty', () => {
-        const root = tempDir()
-        write(path.join(root, 'config', 'code-blocks.yaml'), '# nothing yet\n')
+        const root = writeFiles(tempDir(), { 'config/code-blocks.yaml': '# nothing yet\n' })
         expect(loadConfig({ cwd: root })).toEqual(defaults())
     })
 
     it('reads the shipped config file as the defaults plus labels', () => {
-        const shipped = path.resolve('config')
-        const config = loadConfig({ cwd: path.dirname(shipped) })
+        const config = loadConfig({ cwd: path.resolve(import.meta.dirname, '..') })
         expect({ ...config, labels: {} }).toEqual(defaults())
         expect(config.labels.de.copy).toBe('Kopieren')
-        expect(warn).not.toHaveBeenCalled()
+        expect(warnings()).toEqual([])
     })
 })

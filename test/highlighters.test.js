@@ -1,10 +1,10 @@
-import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
+import { $, tempDir, writeFiles } from '@nera-static/test-utils'
 import { clearHighlighterCache, loadHighlighter, validateAdapter } from '../src/highlighters/index.js'
 import { rewriteHtml } from '../src/rewrite-html.js'
-import { $, context, fence, tempDir, write } from './helpers.js'
+import { context, fence } from './helpers.js'
 
-// D11 / acceptance 7: the same fixtures against every built-in adapter. The
+// The same fixtures against every built-in adapter. The
 // wrapper markup (everything outside <code>) and the code's text must be the
 // same whichever highlighter runs; only the tokens inside <code> differ.
 
@@ -81,18 +81,16 @@ describe('built-in adapters', () => {
     })
 })
 
-describe('a site adapter (D1)', () => {
+describe('a site adapter', () => {
     it('loads an adapter object from a path relative to the site root', async () => {
-        const root = tempDir()
-        write(
-            path.join(root, 'hl.js'),
-            `export default {
+        const root = writeFiles(tempDir(), {
+            'hl.js': `export default {
                 name: 'upper',
                 codeClass: 'upper',
                 hasLanguage: (lang) => lang === 'js',
                 highlight: async (code) => '<i>' + code.toUpperCase() + '</i>',
             }\n`,
-        )
+        })
         const adapter = await loadHighlighter('./hl.js', {}, root)
         const doc = $(await rewriteHtml(fence('js', 'ab') + fence('py', 'x'), context(adapter)))
         expect(doc('code').first().attr('class')).toBe('upper language-js')
@@ -101,14 +99,12 @@ describe('a site adapter (D1)', () => {
     })
 
     it('calls a factory with the options', async () => {
-        const root = tempDir()
-        write(
-            path.join(root, 'factory.js'),
-            `export default (options) => ({
+        const root = writeFiles(tempDir(), {
+            'factory.js': `export default (options) => ({
                 hasLanguage: () => true,
                 highlight: (code) => options.prefix + code,
             })\n`,
-        )
+        })
         const adapter = await loadHighlighter('./factory.js', { prefix: '» ' }, root)
         const doc = $(await rewriteHtml(fence('js', 'x'), context(adapter)))
         expect(doc('code').text()).toBe('» x')
@@ -119,26 +115,28 @@ describe('a site adapter (D1)', () => {
         await expect(loadHighlighter('./missing.js', {}, root)).rejects.toThrow(
             /could not load the highlighter "\.\/missing\.js"/,
         )
-        write(path.join(root, 'broken.js'), 'export default { highlight: () => "" }\n')
+        writeFiles(root, { 'broken.js': 'export default { highlight: () => "" }\n' })
         await expect(loadHighlighter('./broken.js', {}, root)).rejects.toThrow(
             /"\.\/broken\.js" has no hasLanguage/,
         )
     })
 
     it('validateAdapter lists every problem', () => {
-        expect(() => validateAdapter({ codeClass: 1, shellLine: 'x' }, 'x')).toThrow(
-            /no hasLanguage\(lang\), has no highlight\(code, lang\), has a codeClass that is not a string, has a shellLine that is not a function/,
-        )
+        const problems = [
+            'no hasLanguage\\(lang\\)',
+            'has no highlight\\(code, lang\\)',
+            'has a codeClass that is not a string',
+            'has a shellLine that is not a function',
+        ]
+        expect(() => validateAdapter({ codeClass: 1, shellLine: 'x' }, 'x')).toThrow(new RegExp(problems.join(', ')))
     })
 })
 
-describe('highlight.js extra languages (D11)', () => {
+describe('highlight.js extra languages', () => {
     it('registers a grammar from a path', async () => {
-        const root = tempDir()
-        write(
-            path.join(root, 'grammar.js'),
-            'export default () => ({ name: \'Greet\', contains: [{ scope: \'keyword\', begin: /hello/ }] })\n',
-        )
+        const root = writeFiles(tempDir(), {
+            'grammar.js': 'export default () => ({ name: \'Greet\', contains: [{ scope: \'keyword\', begin: /hello/ }] })\n',
+        })
         const adapter = await loadHighlighter('highlight.js', { languages: { greet: './grammar.js' } }, root)
         const doc = $(await rewriteHtml(fence('greet', 'hello world'), context(adapter)))
         expect(doc('code .hljs-keyword').text()).toBe('hello')

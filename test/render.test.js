@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { create } from '../src/highlighters/highlight-js.js'
 import { hasCodeBlock, rewriteHtml } from '../src/rewrite-html.js'
-import { $, context, fence } from './helpers.js'
+import { $ } from '@nera-static/test-utils'
+import { context, fence } from './helpers.js'
 
 // Slice 1: the D3 markup and the D4–D6 rules with the default highlighter.
 

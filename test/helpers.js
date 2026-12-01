@@ -1,17 +1,10 @@
-import fs from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
-import { load } from 'cheerio'
+import { escapeHtml } from '@nera-static/plugin-utils/html'
 import { normalizeConfig } from '../src/config.js'
 import { labelsFor } from '../src/labels.js'
 
-export const write = (file, content) => {
-    fs.mkdirSync(path.dirname(file), { recursive: true })
-    fs.writeFileSync(file, content)
-}
-
-export const tempDir = (prefix = 'nera-code-blocks-') =>
-    fs.mkdtempSync(path.join(os.tmpdir(), prefix))
+// Plugin-specific builders only; the generic helpers ($, tempDir, writeFiles,
+// makeSite, buildSite, captureConsole, useSiteCwd) come from
+// @nera-static/test-utils.
 
 /** A rewrite context with the default config, overridable per key. */
 export function context(adapter, { config = {}, lang = 'en' } = {}) {
@@ -24,12 +17,10 @@ export function context(adapter, { config = {}, lang = 'en' } = {}) {
     }
 }
 
-/** markdown-it's markup for a fenced block. */
+/** markdown-it's markup for a fenced block (`'` as an entity, which renders the same). */
 export const fence = (info, code) => {
-    const escaped = code.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
+    const escaped = escapeHtml(code)
     return info
         ? `<pre><code class="language-${info}">${escaped}\n</code></pre>\n`
         : `<pre><code>${escaped}\n</code></pre>\n`
 }
-
-export const $ = (html) => load(html, null, false)

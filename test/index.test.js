@@ -1,26 +1,19 @@
 import path from 'node:path'
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach } from 'vitest'
+import { $, captureConsole, useSiteCwd, writeFiles } from '@nera-static/test-utils'
 import { getAssets, getMetaData } from '../index.js'
 import { clearHighlighterCache } from '../src/highlighters/index.js'
-import { $, fence, tempDir, write } from './helpers.js'
+import { fence } from './helpers.js'
 
-let prevCwd
 let root
 
 beforeEach(() => {
-    prevCwd = process.cwd()
-    root = tempDir()
-    process.chdir(root)
+    root = useSiteCwd()
     clearHighlighterCache()
-    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    captureConsole('warn')
 })
 
-afterEach(() => {
-    process.chdir(prevCwd)
-    vi.restoreAllMocks()
-})
-
-const config = (yaml) => write(path.join(root, 'config', 'code-blocks.yaml'), yaml)
+const config = (yaml) => writeFiles(root, { 'config/code-blocks.yaml': yaml })
 
 describe('getMetaData', () => {
     it('returns an array of pages, rewriting only those with code', async () => {
@@ -40,7 +33,7 @@ describe('getMetaData', () => {
         expect(result).toBe(page)
     })
 
-    it('labels by meta.lang, then app.lang (D8)', async () => {
+    it('labels by meta.lang, then app.lang', async () => {
         const pagesData = [
             { content: fence('js', 'x'), meta: { lang: 'en' } },
             { content: fence('js', 'x'), meta: {} },
@@ -50,7 +43,7 @@ describe('getMetaData', () => {
         expect($(result[1].content)('button').text()).toBe('Kopieren')
     })
 
-    it('reads the site config on every call (D10)', async () => {
+    it('reads the site config on every call', async () => {
         const pagesData = [{ content: fence('js', 'x'), meta: {} }]
         config('bar: never\n')
         expect((await getMetaData({ app: {}, pagesData }))[0].content).not.toContain('nera-code__bar')
@@ -70,19 +63,18 @@ describe('getMetaData', () => {
         await expect(getMetaData({ app: {}, pagesData })).rejects.toThrow(/missing\.js/)
     })
 
-    it('fails on a core older than 4.13.0 unless assets are off (D7)', async () => {
-        write(path.join(root, 'package.json'), '{"name":"site"}')
-        write(
-            path.join(root, 'node_modules', '@nera-static', 'core', 'package.json'),
-            '{"name":"@nera-static/core","version":"4.12.0"}',
-        )
+    it('fails on a core older than 4.13.0 unless assets are off', async () => {
+        writeFiles(root, {
+            'package.json': '{"name":"site"}',
+            'node_modules/@nera-static/core/package.json': '{"name":"@nera-static/core","version":"4.12.0"}',
+        })
         await expect(getMetaData({ app: {}, pagesData: [] })).rejects.toThrow(/4\.12\.0 is too old/)
         config('assets: false\n')
         await expect(getMetaData({ app: {}, pagesData: [] })).resolves.toEqual([])
     })
 })
 
-describe('getAssets (D7)', () => {
+describe('getAssets', () => {
     it('returns the stylesheet and the script under _nera/', async () => {
         await getMetaData({ app: {}, pagesData: [] })
         const assets = getAssets({ app: {}, pagesData: [] })

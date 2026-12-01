@@ -1,24 +1,20 @@
 import fs from 'node:fs'
+import path from 'node:path'
 import vm from 'node:vm'
 import { describe, it, expect, vi } from 'vitest'
+import { contrast } from '@nera-static/test-utils'
 
-const css = fs.readFileSync('assets/nera-code.css', 'utf-8')
-const script = fs.readFileSync('assets/nera-code.js', 'utf-8')
+const ROOT = path.resolve(import.meta.dirname, '..')
+const read = (rel) => fs.readFileSync(path.join(ROOT, rel), 'utf-8')
 
-const luminance = (hex) => {
-    const channels = [0, 2, 4].map((i) => parseInt(hex.slice(1 + i, 3 + i), 16) / 255)
-    const [r, g, b] = channels.map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-const contrast = (a, b) => {
-    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
-    return (hi + 0.05) / (lo + 0.05)
-}
+const css = read('assets/nera-code.css')
+const script = read('assets/nera-code.js')
+
 // The stylesheet writes colors in nera-stan's short form (`#fff`) where it can.
 const HEX = '#(?:[0-9a-f]{3}){1,2}'
 const longHex = (hex) => hex.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')
 
-describe('default stylesheet (D7)', () => {
+describe('default stylesheet', () => {
     it('uses only --nera-code-* custom properties with fallbacks for colors', () => {
         const colors = [...css.matchAll(/(?:^|[\s;{])(?:color|background|border(?:-color)?|outline)\s*:\s*([^;]+);/g)]
             .map((m) => m[1])
@@ -38,20 +34,23 @@ describe('default stylesheet (D7)', () => {
     })
 
     it('documents every --nera-code-* custom property in the README theming table', () => {
-        const readme = fs.readFileSync('README.md', 'utf-8')
+        const readme = read('README.md')
         const properties = new Set([...css.matchAll(/var\((--nera-code-[a-z-]+)/g)].map((m) => m[1]))
         expect(properties.has('--nera-code-button-radius')).toBe(true)
         for (const property of properties) expect(readme, property).toContain(`| \`${property}\` |`)
     })
 
     it('makes the shell prompt generated content', () => {
-        expect(css).toMatch(/\.nera-code\.nera-code--shell \.nera-code__line::before \{\s*content: var\(--nera-code-prompt, '\$ '\);/)
+        const rule = /\.nera-code\.nera-code--shell \.nera-code__line::before \{\s*([^}]*)\}/.exec(css)
+        expect(rule?.[1]).toMatch(/^content: var\(--nera-code-prompt, '\$ '\);/)
     })
 
     it('colors the Pug grammar scopes', () => {
-        for (const scope of ['selector-class', 'selector-id', 'title.function_', 'subst', 'operator', 'params', 'property', 'title.class_', 'regexp']) {
-            expect(css).toContain(`.nera-code .hljs-${scope}`)
-        }
+        const scopes = [
+            'selector-class', 'selector-id', 'title.function_', 'subst', 'operator',
+            'params', 'property', 'title.class_', 'regexp',
+        ]
+        for (const scope of scopes) expect(css).toContain(`.nera-code .hljs-${scope}`)
     })
 })
 
@@ -79,7 +78,7 @@ function runScript({ clipboard, buttons }) {
     vm.runInNewContext(script, { navigator: { clipboard }, document, setTimeout, clearTimeout })
 }
 
-describe('copy script (D7, D9)', () => {
+describe('copy script', () => {
     it('leaves the buttons hidden without a clipboard', () => {
         const button = makeButton()
         runScript({ clipboard: undefined, buttons: [button] })
