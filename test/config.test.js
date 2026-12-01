@@ -65,7 +65,10 @@ describe('normalizeConfig', () => {
         ['highlighter_options', []],
     ])('warns and falls back for an invalid %s', (key, value) => {
         expect(normalizeConfig({ [key]: value })[key]).toEqual(defaults()[key])
-        expect(warnings()).toContainEqual(expect.stringContaining(`invalid ${key}`))
+        expect(warnings()).toEqual([
+            `⚠️ plugin-code-blocks: config/code-blocks.yaml: invalid ${key} ${JSON.stringify(value)}, ` +
+                `using ${JSON.stringify(defaults()[key])}`,
+        ])
     })
 
     it('treats an empty key as absent', () => {
@@ -76,9 +79,31 @@ describe('normalizeConfig', () => {
     it('warns about unknown keys and labels', () => {
         normalizeConfig({ colour: 'red', labels: { en: { paste: 'x' }, de: 'nope' } })
         const messages = warnings().join('\n')
-        expect(messages).toMatch(/unknown key "colour"/)
-        expect(messages).toMatch(/labels\.en\.paste/)
-        expect(messages).toMatch(/labels\.de, expected a mapping/)
+        expect(messages).toMatch(/config\/code-blocks\.yaml: ignoring unknown key "colour"/)
+        expect(messages).toMatch(/ignoring unknown key labels\.en\."paste"/)
+        expect(messages).toMatch(/ignoring labels\.de, expected a mapping/)
+    })
+
+    it.each(['constructor', 'toString'])('warns about the inherited name %s as an unknown key', (key) => {
+        const config = normalizeConfig({ [key]: 'x' })
+        expect(Object.hasOwn(config, key)).toBe(false)
+        expect(config).toEqual(defaults())
+        expect(warnings()).toEqual([`⚠️ plugin-code-blocks: config/code-blocks.yaml: ignoring unknown key "${key}"`])
+    })
+
+    it('keeps a label language named like an inherited property as plain data', () => {
+        const config = normalizeConfig({ labels: { constructor: { copy: 'X', toString: 'y' } } })
+        expect(config.labels).toEqual({ constructor: { copy: 'X' } })
+        expect(warnings()).toEqual([
+            '⚠️ plugin-code-blocks: config/code-blocks.yaml: ignoring unknown key labels.constructor."toString"',
+        ])
+    })
+
+    it('warns about a label that is not text', () => {
+        expect(normalizeConfig({ labels: { en: { copy: [] } } }).labels).toEqual({ en: {} })
+        expect(warnings()).toEqual([
+            '⚠️ plugin-code-blocks: config/code-blocks.yaml: ignoring labels.en.copy, expected text',
+        ])
     })
 
     it('warns about a top level that is not a mapping', () => {

@@ -1,55 +1,53 @@
-import path from 'node:path'
-import { getConfig } from '@nera-static/plugin-utils'
-import { warn } from './warn.js'
+// The plugin's config: config/code-blocks.yaml in the site, every key
+// optional. The readers of @nera-static/plugin-utils/config merge the file over
+// defaults() key by key and warn about an unknown key or a bad value, which then
+// keeps its default rather than failing the build.
+import { createConfigReader, loadPluginConfig } from '@nera-static/plugin-utils/config'
+import { createLogger } from '@nera-static/plugin-utils/log'
+import { isPlainObject } from '@nera-static/plugin-utils/values'
 
-// `config/code-blocks.yaml` is optional and every key has a default (ROADMAP
-// "Configuration"). `getConfig` returns `{}` for a missing file, so each key
-// gets its own JS fallback here. A key with a bad value warns and falls back to
-// its default rather than failing the build.
+/** The config file's name in the site's config folder, without `.yaml`. */
+export const CONFIG_NAME = 'code-blocks'
+
+/** The config file as the site owner knows it, the prefix of every config warning. */
+export const CONFIG_FILE = `config/${CONFIG_NAME}.yaml`
 
 export const BARS = ['always', 'auto', 'never']
 export const BUILTIN_HIGHLIGHTERS = ['highlight.js', 'shiki', 'none']
 export const LABEL_KEYS = ['copy', 'copied', 'terminal']
 
-export function defaults() {
-    return {
-        bar: 'always',
-        copy_button: true,
-        shell_languages: ['sh', 'bash', 'shell', 'zsh', 'console'],
-        labels: {},
-        assets: true,
-        highlighter: 'highlight.js',
-        highlighter_options: {},
-    }
-}
+const log = createLogger('plugin-code-blocks')
 
-const isPlainObject = (value) =>
-    value !== null && typeof value === 'object' && !Array.isArray(value)
-
-const show = (value) => JSON.stringify(value)
-
-function bad(key, value, fallback) {
-    warn(`config/code-blocks.yaml: invalid ${key} ${show(value)}, using ${show(fallback)}`)
-    return fallback
-}
+const DEFAULTS = Object.freeze({
+    bar: 'always',
+    copy_button: true,
+    shell_languages: ['sh', 'bash', 'shell', 'zsh', 'console'],
+    labels: {},
+    assets: true,
+    highlighter: 'highlight.js',
+    highlighter_options: {},
+})
 
 const isPath = (value) => /^(\.{1,2}\/|\/)/.test(value) || /^[A-Za-z]:[\\/]/.test(value)
 
-function readLabels(value, fallback) {
-    if (!isPlainObject(value)) return bad('labels', value, fallback)
+// `labels.<lang>.<key>`: a mapping of languages, each a mapping of the known
+// label keys to text. A bad entry is dropped with its own warning; the rest of
+// the map stays.
+function readLabels(value, current, reader) {
+    if (!isPlainObject(value)) return reader.bad('labels', value, current)
 
     const labels = {}
     for (const [lang, set] of Object.entries(value)) {
         if (!isPlainObject(set)) {
-            warn(`config/code-blocks.yaml: ignoring labels.${lang}, expected a mapping`)
+            reader.ignore(`labels.${lang}`, 'a mapping')
             continue
         }
         labels[lang] = {}
         for (const [key, text] of Object.entries(set)) {
             if (!LABEL_KEYS.includes(key)) {
-                warn(`config/code-blocks.yaml: ignoring unknown label labels.${lang}.${key}`)
+                reader.unknown(`labels.${lang}.`, key)
             } else if (typeof text !== 'string' && typeof text !== 'number') {
-                warn(`config/code-blocks.yaml: ignoring labels.${lang}.${key}, expected text`)
+                reader.ignore(`labels.${lang}.${key}`, 'text')
             } else {
                 labels[lang][key] = String(text)
             }
@@ -58,63 +56,53 @@ function readLabels(value, fallback) {
     return labels
 }
 
-const readers = {
-    bar: (value, fallback) => (BARS.includes(value) ? value : bad('bar', value, fallback)),
-    copy_button: (value, fallback) =>
-        typeof value === 'boolean' ? value : bad('copy_button', value, fallback),
-    assets: (value, fallback) =>
-        typeof value === 'boolean' ? value : bad('assets', value, fallback),
-    shell_languages: (value, fallback) =>
-        Array.isArray(value) && value.every((l) => typeof l === 'string' && l !== '')
+const readBoolean = (key) => (value, current, reader) =>
+    typeof value === 'boolean' ? value : reader.bad(key, value, current)
+
+const READERS = {
+    bar: (value, current, reader) => (BARS.includes(value) ? value : reader.bad('bar', value, current)),
+    copy_button: readBoolean('copy_button'),
+    assets: readBoolean('assets'),
+    shell_languages: (value, current, reader) =>
+        Array.isArray(value) && value.every((lang) => typeof lang === 'string' && lang !== '')
             ? [...new Set(value)]
-            : bad('shell_languages', value, fallback),
+            : reader.bad('shell_languages', value, current),
     labels: readLabels,
-    highlighter: (value, fallback) =>
-        typeof value === 'string' &&
-        (BUILTIN_HIGHLIGHTERS.includes(value) || isPath(value))
+    highlighter: (value, current, reader) =>
+        typeof value === 'string' && (BUILTIN_HIGHLIGHTERS.includes(value) || isPath(value))
             ? value
-            : bad('highlighter', value, fallback),
-    highlighter_options: (value, fallback) =>
-        isPlainObject(value) ? value : bad('highlighter_options', value, fallback),
+            : reader.bad('highlighter', value, current),
+    highlighter_options: (value, current, reader) =>
+        isPlainObject(value) ? value : reader.bad('highlighter_options', value, current),
+}
+
+/** The full default config, a fresh copy on every call. */
+export function defaults() {
+    return structuredClone(DEFAULTS)
 }
 
 /**
- * Merge a raw config object over the defaults, key by key, with validation.
- * Pure apart from warnings; `normalizeConfig({})` is the full default config.
+ * The config from a parsed config/code-blocks.yaml: defaults() with every
+ * valid key of `raw` over it. Pure apart from warnings; `normalizeConfig({})`
+ * is the full default config.
  *
- * @param {object} raw parsed `config/code-blocks.yaml`
+ * @param {unknown} raw the parsed file (`{}` when it is missing)
  * @returns {object} complete, validated config
  */
 export function normalizeConfig(raw) {
-    const config = defaults()
-    if (raw === null || raw === undefined) return config
-    if (!isPlainObject(raw)) {
-        warn('config/code-blocks.yaml: expected a mapping at the top level, using defaults')
-        return config
-    }
-
-    for (const [key, value] of Object.entries(raw)) {
-        const read = readers[key]
-        if (!read) {
-            warn(`config/code-blocks.yaml: ignoring unknown key ${show(key)}`)
-            continue
-        }
-        // A key present but empty reads as null; treat it like an absent key.
-        if (value === null) continue
-        config[key] = read(value, config[key])
-    }
-    return config
+    const reader = createConfigReader({ file: CONFIG_FILE, defaults: DEFAULTS, readers: READERS, warn: log.warn })
+    return reader.normalize(raw)
 }
 
 /**
- * Read and normalize the site's `config/code-blocks.yaml`. Called inside the
- * hooks, not at module scope, so each build (and each test) sees the current
- * file (D10).
+ * The site's config: config/code-blocks.yaml below `cwd`, in
+ * `app.folders.config` when the site moved its config folder. Called inside
+ * the hooks, not at module scope, so each build (and each test) sees the
+ * current file.
  *
- * @param {{ cwd?: string, app?: object }} [options] `app.folders.config` is
- *     honoured when set, like the rest of the pipeline
+ * @param {{ cwd?: string, app?: object }} [options]
+ * @returns {ReturnType<typeof normalizeConfig>}
  */
 export function loadConfig({ cwd = process.cwd(), app } = {}) {
-    const folder = app?.folders?.config || 'config'
-    return normalizeConfig(getConfig(path.resolve(cwd, folder, 'code-blocks.yaml')))
+    return normalizeConfig(loadPluginConfig(CONFIG_NAME, { cwd, app }))
 }

@@ -37,10 +37,12 @@ describe('getMetaData', () => {
         const pagesData = [
             { content: fence('js', 'x'), meta: { lang: 'en' } },
             { content: fence('js', 'x'), meta: {} },
+            { content: fence('js', 'x'), meta: { lang: ' ' } },
         ]
         const result = await getMetaData({ app: { lang: 'de' }, pagesData })
         expect($(result[0].content)('button').text()).toBe('Copy')
         expect($(result[1].content)('button').text()).toBe('Kopieren')
+        expect($(result[2].content)('button').text()).toBe('Kopieren')
     })
 
     it('reads the site config on every call', async () => {
@@ -68,7 +70,10 @@ describe('getMetaData', () => {
             'package.json': '{"name":"site"}',
             'node_modules/@nera-static/core/package.json': '{"name":"@nera-static/core","version":"4.12.0"}',
         })
-        await expect(getMetaData({ app: {}, pagesData: [] })).rejects.toThrow(/4\.12\.0 is too old/)
+        const error = await getMetaData({ app: {}, pagesData: [] }).catch((caught) => caught)
+        expect(error.message).toMatch(/^plugin-code-blocks: @nera-static\/core 4\.12\.0 is too old; /)
+        expect(error.message).toContain('it needs >= 4.13.0 (the getAssets hook)')
+        expect(error.message).toMatch(/ Or set `assets: false` in config\/code-blocks\.yaml\.$/)
         config('assets: false\n')
         await expect(getMetaData({ app: {}, pagesData: [] })).resolves.toEqual([])
     })
@@ -89,6 +94,10 @@ describe('getAssets', () => {
         config('assets: false\n')
         await getMetaData({ app: {}, pagesData: [] })
         expect(getAssets({ app: {}, pagesData: [] })).toEqual([])
+    })
+
+    it('returns the assets when called alone, without a prior getMetaData', () => {
+        expect(getAssets({ app: {} }).map((a) => a.to)).toEqual(['_nera/code-blocks.css', '_nera/code-blocks.js'])
     })
 
     it('reads the config itself when called alone', () => {
