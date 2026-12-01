@@ -1,12 +1,12 @@
-import { createRequire } from 'node:module'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import hljs from 'highlight.js'
 import pug from '@nera-static/highlightjs-pug'
-import { escapeHtml } from '../escape.js'
+import { escapeHtml } from '@nera-static/plugin-utils/html'
+import { requireFromSite } from '@nera-static/plugin-utils/packages'
 
-// The default highlighter (D1): the full highlight.js build plus Pug from
-// `@nera-static/highlightjs-pug` (D12), which registers its `jade` alias
+// The default highlighter: the full highlight.js build plus Pug from
+// `@nera-static/highlightjs-pug`, which registers its `jade` alias
 // itself. Emits classes, not inline styles, so a theme colors tokens from CSS.
 //
 // `highlighter_options.languages` registers more grammars: a mapping of
@@ -17,9 +17,7 @@ import { escapeHtml } from '../escape.js'
 const isPath = (spec) => /^(\.{1,2}\/|\/)/.test(spec)
 
 async function importFromSite(spec, cwd) {
-    const file = isPath(spec)
-        ? path.resolve(cwd, spec)
-        : createRequire(path.join(cwd, 'package.json')).resolve(spec)
+    const file = isPath(spec) ? path.resolve(cwd, spec) : requireFromSite(cwd).resolve(spec)
     return import(pathToFileURL(file).href)
 }
 
@@ -37,6 +35,7 @@ async function registerExtraLanguages(languages, cwd) {
         } catch (err) {
             throw new Error(
                 `plugin-code-blocks: could not load the highlight.js grammar "${name}" from "${spec}" (${err.message})`,
+                { cause: err },
             )
         }
         const language = mod.default ?? mod
@@ -63,7 +62,7 @@ export async function create(options = {}, { cwd = process.cwd() } = {}) {
         hasLanguage: (lang) => Boolean(hljs.getLanguage(lang)),
         highlight: (code, lang) =>
             hljs.highlight(code, { language: lang, ignoreIllegals: true }).value,
-        // D4: the first word of a shell line is the command.
+        // The first word of a shell line is the command.
         shellLine(line) {
             const [, space, command, rest] = /^(\s*)(\S*)(.*)$/.exec(line)
             const cmd = command ? `<span class="hljs-built_in">${escapeHtml(command)}</span>` : ''

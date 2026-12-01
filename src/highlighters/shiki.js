@@ -1,4 +1,4 @@
-// `highlighter: shiki` (D1). Shiki is an optional peer dependency, imported
+// `highlighter: shiki`. Shiki is an optional peer dependency, imported
 // only when selected. It colors tokens with inline styles; with `themes`
 // (the default, GitHub light and dark) every token also carries a
 // `--shiki-dark` custom property a site can switch to in its dark mode CSS.
@@ -17,6 +17,7 @@ async function importShiki() {
             throw new Error(
                 'plugin-code-blocks: `highlighter: shiki` needs the shiki package. ' +
                     'Install it in the site with `npm install shiki`.',
+                { cause: err },
             )
         }
         throw err
@@ -24,7 +25,7 @@ async function importShiki() {
 }
 
 // The token markup Shiki puts inside `<code>`; the `<pre>` and `<code>`
-// around it are the plugin's (D3).
+// around it are the plugin's.
 const inner = (html) => /<code[^>]*>([\s\S]*)<\/code>\s*<\/pre>\s*$/.exec(html)[1]
 
 /**

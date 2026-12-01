@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-// D1/D11. Picks the adapter for `config.highlighter` and caches it per
+// Picks the adapter for `config.highlighter` and caches it per
 // highlighter, options and site root, so a build creates it once (Shiki's
 // engine is expensive to start) and a later build in the same process reuses
 // it. A failed creation is not cached, so the next build tries again.
@@ -15,7 +15,8 @@ const BUILTIN = {
 const cache = new Map()
 
 /**
- * Check that an adapter has the D1 interface; throw a message naming the
+ * Check that an adapter has the adapter interface (`hasLanguage`, `highlight`,
+ * optional `codeClass` and `shellLine`); throw a message naming the
  * source otherwise.
  */
 export function validateAdapter(adapter, source) {
@@ -47,6 +48,7 @@ async function loadSiteAdapter(spec, options, cwd) {
     } catch (err) {
         throw new Error(
             `plugin-code-blocks: could not load the highlighter "${spec}" (${err.message})`,
+            { cause: err },
         )
     }
     const exported = mod.default

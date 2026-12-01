@@ -2,7 +2,7 @@ import { load } from 'cheerio'
 import { parseFence } from './fence.js'
 import { renderBlock } from './render-block.js'
 
-// D5. Only `pre > code.language-*` is processed; plain blocks and inline code
+// Only `pre > code.language-*` is processed; plain blocks and inline code
 // keep markdown-it's markup, and a block inside `.nera-code` (a second run, or
 // another plugin's markup) is skipped.
 

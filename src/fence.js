@@ -1,4 +1,4 @@
-// D2. markdown-it keeps only the first word of the fence info string and
+// markdown-it keeps only the first word of the fence info string and
 // renders it as `class="language-<word>"`, so ```markdown:pages/x.md arrives
 // here as `language-markdown:pages/x.md`. The language is everything before
 // the first `:`, the file name everything after it (`yaml:C:/x.yaml` keeps
@@ -6,7 +6,7 @@
 
 /**
  * Language and optional file name from a `<code>` class attribute, or `null`
- * when it has no `language-*` class (a plain block, D5).
+ * when it has no `language-*` class (a plain block).
  *
  * @param {string|undefined} classAttr
  * @returns {{ lang: string, file: string|null }|null}

@@ -1,4 +1,4 @@
-// D8. Button, "copied" and shell-title labels for a page language: the site's
+// Button, "copied" and shell-title labels for a page language: the site's
 // `labels.<lang>`, then the built-in `<lang>`, then the site's `en`, then the
 // built-in `en`, key by key.
 

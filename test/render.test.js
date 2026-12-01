@@ -1,10 +1,11 @@
 import { describe, it, expect, beforeAll } from 'vitest'
 import { create } from '../src/highlighters/highlight-js.js'
 import { hasCodeBlock, rewriteHtml } from '../src/rewrite-html.js'
+import { renderBlock } from '../src/render-block.js'
 import { $ } from '@nera-static/test-utils'
 import { context, fence } from './helpers.js'
 
-// Slice 1: the D3 markup and the D4–D6 rules with the default highlighter.
+// The block markup, shell lines and the frontmatter split with the default highlighter.
 
 let hljs
 const rewrite = (html, options) => rewriteHtml(html, context(hljs, options))
@@ -14,7 +15,7 @@ beforeAll(async () => {
 })
 
 describe('rewriteHtml with highlight.js', () => {
-    it('renders the D3 markup for a language-only block', async () => {
+    it('renders the block markup for a language-only block', async () => {
         const out = $(await rewrite(fence('yaml', 'title: Impressum')))
         const block = out('div.nera-code')
         expect(block).toHaveLength(1)
@@ -91,7 +92,22 @@ describe('rewriteHtml with highlight.js', () => {
         expect($(out)('code').text()).toBe('<p class="x">a &amp; b</p>')
     })
 
-    it('highlights Markdown frontmatter as YAML (D6)', async () => {
+    it('escapes quotes in plain code exactly once', async () => {
+        const source = 'say "hi" & it\'s <ok>'
+        const escaped = 'say &quot;hi&quot; &amp; it&#39;s &lt;ok&gt;'
+        const ctx = context(hljs)
+        const plain = await renderBlock({ code: source, lang: 'nope' }, ctx)
+        const shell = await renderBlock({ code: `echo ${source}`, lang: 'sh' }, ctx)
+        expect(plain).toContain(`<code class="hljs language-nope">${escaped}</code>`)
+        expect(shell).toContain(`<span class="hljs-built_in">echo</span> ${escaped}</span>`)
+
+        const out = await rewrite(fence('nope', source) + fence('sh', `echo ${source}`))
+        expect(out).not.toMatch(/&amp;(?:quot|#39|amp|lt|gt);/)
+        const doc = $(out)
+        expect(doc('code').map((_, el) => doc(el).text()).get()).toEqual([source, `echo ${source}`])
+    })
+
+    it('highlights Markdown frontmatter as YAML', async () => {
         const source = '---\ntitle: Impressum\n---\nText in **Markdown**.'
         const out = $(await rewrite(fence('markdown', source)))
         expect(out('code .hljs-attr').first().text()).toBe('title:')
@@ -107,7 +123,7 @@ describe('rewriteHtml with highlight.js', () => {
         expect(out('code').text()).toBe(source)
     })
 
-    it('renders shell lines with the command as built_in (D4)', async () => {
+    it('renders shell lines with the command as built_in', async () => {
         const source = 'npm install <pkg>\n  nera build\n\ncd site'
         const out = $(await rewrite(fence('bash', source)))
         expect(out('.nera-code').attr('class')).toBe('nera-code nera-code--shell')
@@ -160,7 +176,7 @@ describe('rewriteHtml with highlight.js', () => {
         expect(out('p').text()).toBe('between')
     })
 
-    it('highlights Pug with zero config (D12)', async () => {
+    it('highlights Pug with zero config', async () => {
         const out = $(await rewrite(fence('pug', 'html(lang="en")\n  body.page#main')))
         expect(out('code .hljs-name').first().text()).toBe('html')
         expect(out('code .hljs-selector-class').text()).toBe('.page')

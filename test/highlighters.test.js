@@ -115,6 +115,8 @@ describe('a site adapter', () => {
         await expect(loadHighlighter('./missing.js', {}, root)).rejects.toThrow(
             /could not load the highlighter "\.\/missing\.js"/,
         )
+        const err = await loadHighlighter('./missing.js', {}, root).catch((e) => e)
+        expect(err.cause).toBeInstanceOf(Error)
         writeFiles(root, { 'broken.js': 'export default { highlight: () => "" }\n' })
         await expect(loadHighlighter('./broken.js', {}, root)).rejects.toThrow(
             /"\.\/broken\.js" has no hasLanguage/,
@@ -146,5 +148,18 @@ describe('highlight.js extra languages', () => {
         await expect(
             loadHighlighter('highlight.js', { languages: { x: 'no-such-grammar' } }, tempDir()),
         ).rejects.toThrow(/could not load the highlight\.js grammar "x" from "no-such-grammar"/)
+        const err = await loadHighlighter('highlight.js', { languages: { y: 'no-such-grammar' } }, tempDir()).catch((e) => e)
+        expect(err.cause).toBeInstanceOf(Error)
+    })
+
+    it('registers a grammar package from the site\'s node_modules', async () => {
+        const root = writeFiles(tempDir(), {
+            'node_modules/greet-grammar/package.json': '{ "name": "greet-grammar", "main": "index.js" }\n',
+            'node_modules/greet-grammar/index.js':
+                'module.exports = () => ({ name: \'Greet\', contains: [{ scope: \'keyword\', begin: /hello/ }] })\n',
+        })
+        const adapter = await loadHighlighter('highlight.js', { languages: { greet: 'greet-grammar' } }, root)
+        const doc = $(await rewriteHtml(fence('greet', 'hello world'), context(adapter)))
+        expect(doc('code .hljs-keyword').text()).toBe('hello')
     })
 })

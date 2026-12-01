@@ -1,6 +1,6 @@
-import { escapeHtml } from '../escape.js'
+import { escapeHtml } from '@nera-static/plugin-utils/html'
 
-// `highlighter: none` (D1): the frame (bar, copy button, shell lines) without
+// `highlighter: none`: the frame (bar, copy button, shell lines) without
 // any token markup. Every block is treated like one in an unknown language.
 export function create() {
     return {
