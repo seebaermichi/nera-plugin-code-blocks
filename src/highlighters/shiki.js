@@ -16,7 +16,7 @@ async function importShiki() {
         if (err.code === 'ERR_MODULE_NOT_FOUND' && /'shiki'/.test(err.message)) {
             throw new Error(
                 'plugin-code-blocks: `highlighter: shiki` needs the shiki package. ' +
-                    'Install it in the site with `npm install shiki`.'
+                    'Install it in the site with `npm install shiki`.',
             )
         }
         throw err

@@ -1,7 +1,7 @@
-import fs from 'fs'
-import os from 'os'
-import path from 'path'
-import { fileURLToPath, pathToFileURL } from 'url'
+import fs from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
 import { load } from 'cheerio'
 import { describe, it, expect, beforeAll, afterAll, vi } from 'vitest'
 import run from '@nera-static/core'
@@ -61,7 +61,7 @@ function makeSite(root, { codeBlocksYaml } = {}) {
     write(path.join(root, 'views', 'layout.pug'), 'doctype html\nhtml\n  body\n    main!= content')
     write(
         path.join(root, 'plugins', 'code-blocks', 'index.js'),
-        `export * from '${pathToFileURL(pluginEntry).href}'\n`
+        `export * from '${pathToFileURL(pluginEntry).href}'\n`,
     )
     write(path.join(root, 'pages', 'post.md'), POST)
     write(path.join(root, 'pages', 'plain.md'), '---\ntitle: Plain\nlayout: layout.pug\n---\nNo code.\n')

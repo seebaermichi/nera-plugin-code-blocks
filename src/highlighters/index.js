@@ -1,5 +1,5 @@
-import path from 'path'
-import { pathToFileURL } from 'url'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 
 // D1/D11. Picks the adapter for `config.highlighter` and caches it per
 // highlighter, options and site root, so a build creates it once (Shiki's
@@ -46,7 +46,7 @@ async function loadSiteAdapter(spec, options, cwd) {
         mod = await import(pathToFileURL(file).href)
     } catch (err) {
         throw new Error(
-            `plugin-code-blocks: could not load the highlighter "${spec}" (${err.message})`
+            `plugin-code-blocks: could not load the highlighter "${spec}" (${err.message})`,
         )
     }
     const exported = mod.default

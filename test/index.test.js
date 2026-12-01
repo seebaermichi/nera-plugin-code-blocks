@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { getAssets, getMetaData } from '../index.js'
 import { clearHighlighterCache } from '../src/highlighters/index.js'
@@ -74,7 +74,7 @@ describe('getMetaData', () => {
         write(path.join(root, 'package.json'), '{"name":"site"}')
         write(
             path.join(root, 'node_modules', '@nera-static', 'core', 'package.json'),
-            '{"name":"@nera-static/core","version":"4.12.0"}'
+            '{"name":"@nera-static/core","version":"4.12.0"}',
         )
         await expect(getMetaData({ app: {}, pagesData: [] })).rejects.toThrow(/4\.12\.0 is too old/)
         config('assets: false\n')

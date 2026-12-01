@@ -6,8 +6,8 @@
 // (highlight.js by default). `getAssets` (core >= 4.13.0) ships the default
 // stylesheet and copy script to `public/_nera/`. See ROADMAP.md for the
 // decisions (D1–D12) behind each step.
-import path from 'path'
-import { fileURLToPath } from 'url'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { loadConfig } from './src/config.js'
 import { assertCoreVersion, coreVersion } from './src/guard.js'
 import { loadHighlighter } from './src/highlighters/index.js'
@@ -25,7 +25,7 @@ export const ASSET_FILES = [
 // the two hooks in that order, once per build, so one slot is enough.
 let current = null
 
-export async function getMetaData({ app, pagesData }) {
+export async function getMetaData({ app = {}, pagesData = [] } = {}) {
     const cwd = process.cwd()
     const config = loadConfig({ cwd, app })
     if (config.assets) assertCoreVersion(coreVersion(cwd))
@@ -50,11 +50,11 @@ export async function getMetaData({ app, pagesData }) {
                 shell,
             })
             return content === page.content ? page : { ...page, content }
-        })
+        }),
     )
 }
 
-export function getAssets({ app } = {}) {
+export function getAssets({ app = {} } = {}) {
     const config = current || loadConfig({ cwd: process.cwd(), app })
     current = null
     if (!config.assets) return []

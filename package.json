@@ -3,18 +3,19 @@
     "version": "1.2.1",
     "description": "A plugin for Nera static site generator to highlight fenced code blocks at build time, with a file name bar, a copy button and shell prompts.",
     "main": "index.js",
-    "scripts": {
-        "publish-config": "node ./bin/publish-config.js",
-        "lint": "eslint .",
-        "test": "vitest",
-        "prepare": "husky"
-    },
     "type": "module",
     "exports": {
         ".": "./index.js"
     },
     "bin": {
         "nera-code-blocks": "bin/publish-config.js"
+    },
+    "scripts": {
+        "publish-config": "node ./bin/publish-config.js",
+        "lint": "nera-stan",
+        "test": "vitest run",
+        "test:watch": "vitest",
+        "prepare": "husky"
     },
     "files": [
         "bin",
@@ -47,19 +48,14 @@
     "publishConfig": {
         "access": "public"
     },
+    "sideEffects": false,
+    "engines": {
+        "node": ">=22.12.0"
+    },
     "peerDependencies": {
         "@nera-static/core": ">=4.13.0",
         "shiki": "^4.0.0"
     },
-    "peerDependenciesMeta": {
-        "shiki": {
-            "optional": true
-        }
-    },
-    "engines": {
-        "node": ">=20.18.1"
-    },
-    "sideEffects": false,
     "dependencies": {
         "@nera-static/highlightjs-pug": "^1.0.2",
         "@nera-static/plugin-utils": "^1.6.1",
@@ -67,10 +63,21 @@
         "highlight.js": "^11.12.0"
     },
     "devDependencies": {
-        "@nera-static/core": "^4.14.0",
-        "eslint": "^10.12.0",
+        "@nera-static/core": "^4.15.1",
+        "@nera-static/stan": "^1.2.0",
+        "@nera-static/test-utils": "^1.1.0",
         "husky": "^9.1.7",
         "shiki": "^4.5.0",
         "vitest": "^5.0.3"
+    },
+    "peerDependenciesMeta": {
+        "shiki": {
+            "optional": true
+        }
+    },
+    "nera-stan": {
+        "skip": {
+            "css/custom-property-pattern": "the --nera-code-* custom properties are named after the block class div.nera-code and are a public contract: nera.js.org and four themes map them"
+        }
     }
 }

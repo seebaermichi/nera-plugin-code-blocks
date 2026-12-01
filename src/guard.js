@@ -1,5 +1,5 @@
-import { createRequire } from 'module'
-import path from 'path'
+import { createRequire } from 'node:module'
+import path from 'node:path'
 
 // D7 runtime safety net. The default stylesheet and copy script reach
 // `public/` only through `getAssets`, which core calls from 4.13.0 on. On an
@@ -63,6 +63,6 @@ export function assertCoreVersion(version) {
         `plugin-code-blocks: @nera-static/core ${version} is too old; the default ` +
             `stylesheet and copy script need >= ${REQUIRED_CORE} (the getAssets hook). ` +
             'Update with `npm update @nera-static/nera` (or `@nera-static/core`), ' +
-            'or set `assets: false` in config/code-blocks.yaml.'
+            'or set `assets: false` in config/code-blocks.yaml.',
     )
 }

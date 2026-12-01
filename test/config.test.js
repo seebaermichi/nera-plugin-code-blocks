@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { defaults, loadConfig, normalizeConfig } from '../src/config.js'
 import { tempDir, write } from './helpers.js'

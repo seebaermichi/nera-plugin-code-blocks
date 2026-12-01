@@ -1,5 +1,5 @@
-import fs from 'fs'
-import vm from 'vm'
+import fs from 'node:fs'
+import vm from 'node:vm'
 import { describe, it, expect, vi } from 'vitest'
 
 const css = fs.readFileSync('assets/nera-code.css', 'utf-8')
@@ -14,6 +14,9 @@ const contrast = (a, b) => {
     const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
     return (hi + 0.05) / (lo + 0.05)
 }
+// The stylesheet writes colors in nera-stan's short form (`#fff`) where it can.
+const HEX = '#(?:[0-9a-f]{3}){1,2}'
+const longHex = (hex) => hex.replace(/^#(.)(.)(.)$/, '#$1$1$2$2$3$3')
 
 describe('default stylesheet (D7)', () => {
     it('uses only --nera-code-* custom properties with fallbacks for colors', () => {
@@ -21,14 +24,13 @@ describe('default stylesheet (D7)', () => {
             .map((m) => m[1])
             .filter((value) => /#[0-9a-f]{3,6}/i.test(value))
         expect(colors.length).toBeGreaterThan(0)
-        for (const value of colors) expect(value).toMatch(/var\(--nera-code-[a-z-]+, #[0-9a-f]{6}\)/i)
+        for (const value of colors) expect(value).toMatch(new RegExp(`var\\(--nera-code-[a-z-]+, ${HEX}\\)`, 'i'))
     })
 
     it('gives every default text color 4.5:1 on the default background', () => {
-        const background = /--nera-code-bg, (#[0-9a-f]{6})/i.exec(css)[1]
-        const textColors = new Set(
-            [...css.matchAll(/(?:^|[\s;{])color: var\(--nera-code-[a-z-]+, (#[0-9a-f]{6})\)/gi)].map((m) => m[1])
-        )
+        const background = longHex(new RegExp(`--nera-code-bg, (${HEX})`, 'i').exec(css)[1])
+        const textColor = new RegExp(`(?:^|[\\s;{])color: var\\(--nera-code-[a-z-]+, (${HEX})\\)`, 'gi')
+        const textColors = new Set([...css.matchAll(textColor)].map((m) => longHex(m[1])))
         expect(textColors.size).toBeGreaterThan(3)
         for (const color of textColors) {
             expect(contrast(color, background), color).toBeGreaterThanOrEqual(4.5)

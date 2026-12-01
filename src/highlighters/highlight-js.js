@@ -1,6 +1,6 @@
-import { createRequire } from 'module'
-import path from 'path'
-import { pathToFileURL } from 'url'
+import { createRequire } from 'node:module'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
 import hljs from 'highlight.js'
 import pug from '@nera-static/highlightjs-pug'
 import { escapeHtml } from '../escape.js'
@@ -27,7 +27,7 @@ async function registerExtraLanguages(languages, cwd) {
     if (languages === undefined || languages === null) return
     if (typeof languages !== 'object' || Array.isArray(languages)) {
         throw new Error(
-            'plugin-code-blocks: highlighter_options.languages must be a mapping of language name to module'
+            'plugin-code-blocks: highlighter_options.languages must be a mapping of language name to module',
         )
     }
     for (const [name, spec] of Object.entries(languages)) {
@@ -36,13 +36,13 @@ async function registerExtraLanguages(languages, cwd) {
             mod = await importFromSite(String(spec), cwd)
         } catch (err) {
             throw new Error(
-                `plugin-code-blocks: could not load the highlight.js grammar "${name}" from "${spec}" (${err.message})`
+                `plugin-code-blocks: could not load the highlight.js grammar "${name}" from "${spec}" (${err.message})`,
             )
         }
         const language = mod.default ?? mod
         if (typeof language !== 'function') {
             throw new Error(
-                `plugin-code-blocks: "${spec}" does not export a highlight.js language function as default`
+                `plugin-code-blocks: "${spec}" does not export a highlight.js language function as default`,
             )
         }
         hljs.registerLanguage(name, language)

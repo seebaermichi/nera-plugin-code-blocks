@@ -23,7 +23,7 @@
                         clearTimeout(timer)
                         timer = setTimeout(() => (button.textContent = label), 2000)
                     },
-                    () => {}
+                    () => {},
                 )
             })
         })

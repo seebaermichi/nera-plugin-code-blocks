@@ -1,4 +1,4 @@
-import path from 'path'
+import path from 'node:path'
 import { describe, it, expect, beforeEach } from 'vitest'
 import { clearHighlighterCache, loadHighlighter, validateAdapter } from '../src/highlighters/index.js'
 import { rewriteHtml } from '../src/rewrite-html.js'
@@ -41,7 +41,7 @@ describe.each(['highlight.js', 'shiki', 'none'])('adapter %s', (name) => {
 
         const doc = $(out)
         expect(doc('code').map((_, el) => doc(el).text()).get()).toEqual(
-            FIXTURES.map(([, code]) => code)
+            FIXTURES.map(([, code]) => code),
         )
     })
 
@@ -91,7 +91,7 @@ describe('a site adapter (D1)', () => {
                 codeClass: 'upper',
                 hasLanguage: (lang) => lang === 'js',
                 highlight: async (code) => '<i>' + code.toUpperCase() + '</i>',
-            }\n`
+            }\n`,
         )
         const adapter = await loadHighlighter('./hl.js', {}, root)
         const doc = $(await rewriteHtml(fence('js', 'ab') + fence('py', 'x'), context(adapter)))
@@ -107,7 +107,7 @@ describe('a site adapter (D1)', () => {
             `export default (options) => ({
                 hasLanguage: () => true,
                 highlight: (code) => options.prefix + code,
-            })\n`
+            })\n`,
         )
         const adapter = await loadHighlighter('./factory.js', { prefix: '» ' }, root)
         const doc = $(await rewriteHtml(fence('js', 'x'), context(adapter)))
@@ -117,17 +117,17 @@ describe('a site adapter (D1)', () => {
     it('fails clearly for a missing or broken adapter', async () => {
         const root = tempDir()
         await expect(loadHighlighter('./missing.js', {}, root)).rejects.toThrow(
-            /could not load the highlighter "\.\/missing\.js"/
+            /could not load the highlighter "\.\/missing\.js"/,
         )
         write(path.join(root, 'broken.js'), 'export default { highlight: () => "" }\n')
         await expect(loadHighlighter('./broken.js', {}, root)).rejects.toThrow(
-            /"\.\/broken\.js" has no hasLanguage/
+            /"\.\/broken\.js" has no hasLanguage/,
         )
     })
 
     it('validateAdapter lists every problem', () => {
         expect(() => validateAdapter({ codeClass: 1, shellLine: 'x' }, 'x')).toThrow(
-            /no hasLanguage\(lang\), has no highlight\(code, lang\), has a codeClass that is not a string, has a shellLine that is not a function/
+            /no hasLanguage\(lang\), has no highlight\(code, lang\), has a codeClass that is not a string, has a shellLine that is not a function/,
         )
     })
 })
@@ -137,7 +137,7 @@ describe('highlight.js extra languages (D11)', () => {
         const root = tempDir()
         write(
             path.join(root, 'grammar.js'),
-            'export default () => ({ name: \'Greet\', contains: [{ scope: \'keyword\', begin: /hello/ }] })\n'
+            'export default () => ({ name: \'Greet\', contains: [{ scope: \'keyword\', begin: /hello/ }] })\n',
         )
         const adapter = await loadHighlighter('highlight.js', { languages: { greet: './grammar.js' } }, root)
         const doc = $(await rewriteHtml(fence('greet', 'hello world'), context(adapter)))
@@ -146,7 +146,7 @@ describe('highlight.js extra languages (D11)', () => {
 
     it('fails clearly for a missing grammar', async () => {
         await expect(
-            loadHighlighter('highlight.js', { languages: { x: 'no-such-grammar' } }, tempDir())
+            loadHighlighter('highlight.js', { languages: { x: 'no-such-grammar' } }, tempDir()),
         ).rejects.toThrow(/could not load the highlight\.js grammar "x" from "no-such-grammar"/)
     })
 })

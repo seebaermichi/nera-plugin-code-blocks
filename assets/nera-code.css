@@ -15,7 +15,7 @@
 
 .nera-code {
     margin: var(--nera-code-margin, 1.5rem 0);
-    background: var(--nera-code-bg, #ffffff);
+    background: var(--nera-code-bg, #fff);
     color: var(--nera-code-ink, #0e1116);
     border: 1px solid var(--nera-code-line, #e4e3dd);
     border-radius: var(--nera-code-radius, 6px);
@@ -97,7 +97,7 @@
    putting .nera-code-scope on a container, e.g. its article element. */
 .nera-code-scope pre:not(.nera-code__pre) {
     margin: var(--nera-code-margin, 1.5rem 0);
-    background: var(--nera-code-bg, #ffffff);
+    background: var(--nera-code-bg, #fff);
     border: 1px solid var(--nera-code-line, #e4e3dd);
     border-radius: var(--nera-code-radius, 6px);
 }
