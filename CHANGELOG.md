@@ -5,6 +5,39 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-01
+
+### Removed
+
+-   **BREAKING**: the `nera-code-blocks` binary (`npx nera-code-blocks`, `bin/publish-config.js`) and the `publish-config` script. `nera add code-blocks` copies `config/code-blocks.yaml` into a site, and the package still ships the file to copy by hand.
+-   **BREAKING**: `ASSET_FILES` is no longer exported from the package entry, which now exports only the hooks (`getMetaData`, `getAssets`). Core never read it; the shipped files and their paths `public/_nera/code-blocks.{css,js}` are unchanged.
+
+### Changed
+
+-   Requires Node.js 22.12.0 or later (was 20.18.1), the floor `@nera-static/core` already documents.
+-   Config reading, warnings, the core version check, HTML escaping, the page language and the lookup of extra highlight.js grammars in the site come from `@nera-static/plugin-utils` (`^1.8.0`, was `^1.6.1`), the helpers every Nera plugin shares. The rendered pages are byte-identical.
+-   The error on a core older than 4.13.0 reads ``plugin-code-blocks: @nera-static/core <version> is too old; it needs >= 4.13.0 (the getAssets hook). Update with … Or set `assets: false` in config/code-blocks.yaml.`` (was `… the default stylesheet and copy script need >= 4.13.0 …`). It still applies only while `assets` is on.
+-   An unknown label key warns `config/code-blocks.yaml: ignoring unknown key labels.<lang>."<key>"` (was `ignoring unknown label labels.<lang>.<key>`), like every other unknown key.
+-   README in the outline every Nera plugin shares: Usage, the markup under Generated Output, Contributing; installation through `nera add code-blocks`.
+
+### Fixed
+
+-   `constructor:` or `toString:` (a key every JavaScript object inherits) in `config/code-blocks.yaml` now warns as an unknown key and is ignored, at the top level and under `labels.<lang>`.
+-   A `lang` with surrounding spaces (`lang: ' de '`, in the page or in `config/app.yaml`) is trimmed, so the page gets that language's labels instead of English; a blank page `lang` (`lang: ' '`) counts as none and falls back to `lang` from `config/app.yaml`.
+
+### Migration from v1.x
+
+Copy the documented config with `nera add` instead of the removed binary:
+
+```bash
+# before
+npx nera-code-blocks
+# after
+nera add code-blocks
+```
+
+`nera add` keeps an existing `config/code-blocks.yaml`; to start over, delete it first (or copy `node_modules/@nera-static/plugin-code-blocks/config/code-blocks.yaml` by hand). Code that imported `ASSET_FILES` from `@nera-static/plugin-code-blocks` uses the fixed paths `_nera/code-blocks.css` and `_nera/code-blocks.js` instead. Sites on Node.js 20 update to 22.12.0 or later.
+
 ## [1.2.1] - 2026-10-11
 
 ### Changed

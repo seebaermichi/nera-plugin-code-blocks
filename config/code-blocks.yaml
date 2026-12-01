@@ -1,5 +1,5 @@
 # @nera-static/plugin-code-blocks — every key is optional.
-# Copy this file to your site's config/ folder (npx nera-code-blocks) and edit it there.
+# `nera add code-blocks` copies this file to your site's config/ folder; edit it there.
 
 # Show the header bar: "always" (every block with a language), "auto" (only
 # when a file name is set or the block is a shell block) or "never".

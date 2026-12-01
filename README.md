@@ -7,7 +7,7 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 
 📖 **Documentation:** [nera.js.org](https://nera.js.org)
 
-> Requires `@nera-static/core` **4.13.0 or later** (see [Compatibility](#compatibility)).
+> Requires `@nera-static/core` **4.13.0 or later** (see [Compatibility](#-compatibility)).
 
 ## ✨ Features
 
@@ -23,12 +23,20 @@ A plugin for the [Nera](https://github.com/seebaermichi/nera) static site genera
 ## 🚀 Installation
 
 ```bash
+nera add code-blocks
+```
+
+`nera add` installs the package and copies `config/code-blocks.yaml` into your site. By hand:
+
+```bash
 npm install @nera-static/plugin-code-blocks
 ```
 
 Nera detects the plugin and processes code blocks during `nera build`. `config/code-blocks.yaml` is optional.
 
-Then link the default stylesheet and copy script in your layout. Plugins cannot touch layouts, so this is the one manual step:
+## 🧩 Usage
+
+Link the default stylesheet and copy script in your layout. Plugins cannot touch layouts, so this is the one manual step:
 
 ```pug
 head
@@ -36,9 +44,11 @@ head
     script(src="/_nera/code-blocks.js", defer)
 ```
 
-Both files are copied to `public/_nera/` on every build (and get `base_path` and asset hashing like any other asset). Leave them out and style the [classes](#markup-and-classes) yourself if you prefer; set `assets: false` to stop copying them.
+Both files are copied to `public/_nera/` on every build (and get `base_path` and asset hashing like any other asset). Leave them out and style the [classes](#-generated-output) yourself if you prefer; set `assets: false` to stop copying them.
 
-## Writing code blocks
+Then write fenced code blocks with a language, as usual in Markdown. `nera build` turns each one into a code card (see [Generated Output](#-generated-output)).
+
+### Writing code blocks
 
 ````markdown
 ```markdown:pages/impressum.md
@@ -65,12 +75,19 @@ Inline code (`` `like this` ``) is never touched.
 
 ## ⚙️ Configuration
 
-Every key is optional. To start from the documented defaults, copy the file into your site:
+Every key is optional, and `config/code-blocks.yaml` itself is optional. The package ships the file with its defaults (`node_modules/@nera-static/plugin-code-blocks/config/code-blocks.yaml`); `nera add code-blocks` copies it into your site's `config/` folder, where you change it.
 
-```bash
-npx nera-code-blocks          # writes config/code-blocks.yaml
-npx nera-code-blocks --force  # overwrites an existing one
-```
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `bar` | `always` | header bar: `always` (every block with a language), `auto` (only with a file name or for a shell block) or `never` |
+| `copy_button` | `true` | copy button in the bar |
+| `shell_languages` | `[sh, bash, shell, zsh, console]` | fence languages rendered as shell sessions with a prompt |
+| `labels` | English and German built in | button, "copied" and shell labels per page language |
+| `assets` | `true` | copy the default stylesheet and copy script to `public/_nera/` |
+| `highlighter` | `highlight.js` | `highlight.js`, `shiki`, `none` or the path of your own adapter (see [Highlighters](#highlighters)) |
+| `highlighter_options` | `{}` | passed to the highlighter |
+
+An unknown key prints a warning and is ignored; an invalid value prints a warning and keeps its default.
 
 ```yaml
 # Show the header bar: "always" (every block with a language), "auto" (only
@@ -166,32 +183,6 @@ export default {
 
 `highlighter_options` is passed to the function.
 
-## Markup and classes
-
-```html
-<div class="nera-code">
-    <div class="nera-code__bar" data-search-ignore>
-        <span class="nera-code__title"><b>pages/impressum.md</b> · markdown</span>
-        <button class="nera-code__copy" type="button" data-nera-code-copy data-done="Kopiert" hidden>Kopieren</button>
-    </div>
-    <pre class="nera-code__pre" tabindex="0"><code class="hljs language-markdown">…</code></pre>
-</div>
-```
-
-| Element | Class / attribute |
-| --- | --- |
-| wrapper | `div.nera-code`, plus `.nera-code--shell` for shell blocks |
-| header bar | `div.nera-code__bar[data-search-ignore]` |
-| title | `span.nera-code__title`, the file name in `<b>` |
-| copy button | `button.nera-code__copy[data-nera-code-copy][data-done][hidden]` |
-| pre | `pre.nera-code__pre[tabindex="0"]` |
-| code | `code.language-<lang>`, plus the highlighter's class (`hljs`, `shiki`) |
-| shell line | `span.nera-code__line` |
-
-These classes are the plugin's public contract: renaming any of them is a major release.
-
-The copy script shows each button only when `navigator.clipboard` exists (HTTPS or localhost), copies the text of the block's `<code>`, and shows the `data-done` label for two seconds.
-
 ## Theming
 
 The default stylesheet ("A Paper": a white card, hairline border, monospace bar) reads every color and size from a custom property with a fallback. Map your theme's tokens instead of overriding rules:
@@ -225,26 +216,61 @@ Every default text color reaches a 4.5:1 contrast on the default background. For
 
 The rules are scoped under `.nera-code`, so they win over usual article rules such as `.prose pre`. Blocks without a language are not styled, unless you add the class `nera-code-scope` to a container (your article element, say): then plain `pre` blocks inside it get the same card look, without a bar.
 
+## 📊 Generated Output
+
+Each fenced block with a language becomes:
+
+```html
+<div class="nera-code">
+    <div class="nera-code__bar" data-search-ignore>
+        <span class="nera-code__title"><b>pages/impressum.md</b> · markdown</span>
+        <button class="nera-code__copy" type="button" data-nera-code-copy data-done="Kopiert" hidden>Kopieren</button>
+    </div>
+    <pre class="nera-code__pre" tabindex="0"><code class="hljs language-markdown">…</code></pre>
+</div>
+```
+
+| Element | Class / attribute |
+| --- | --- |
+| wrapper | `div.nera-code`, plus `.nera-code--shell` for shell blocks |
+| header bar | `div.nera-code__bar[data-search-ignore]` |
+| title | `span.nera-code__title`, the file name in `<b>` |
+| copy button | `button.nera-code__copy[data-nera-code-copy][data-done][hidden]` |
+| pre | `pre.nera-code__pre[tabindex="0"]` |
+| code | `code.language-<lang>`, plus the highlighter's class (`hljs`, `shiki`) |
+| shell line | `span.nera-code__line` |
+
+These classes are the plugin's public contract: renaming any of them is a major release.
+
+The copy script shows each button only when `navigator.clipboard` exists (HTTPS or localhost), copies the text of the block's `<code>`, and shows the `data-done` label for two seconds.
+
+The plugin adds nothing to `app` or `meta`. With `assets` on, every build also writes `public/_nera/code-blocks.css` and `public/_nera/code-blocks.js`.
+
 ## Known limitations
 
 - **File names cannot contain spaces** (see [Writing code blocks](#writing-code-blocks)).
 - **No line numbers or highlighted lines** yet.
 
-## Compatibility
+## 🧩 Compatibility
 
 - **`@nera-static/core` 4.13.0 or later** (the `getAssets` hook, which copies the stylesheet and script into `public/`). On an older core the build stops with a message naming the required version, rather than publishing pages that link to missing files. With `assets: false` the check is skipped, and any core from 4.3.0 (which awaits async hooks) works.
-- Node.js 20.18.1 or later.
+- Node.js 22.12.0 or later, like `@nera-static/core`.
 - `shiki` 4.x, only when `highlighter: shiki` is selected.
 
 ## 🧪 Development
 
 ```bash
+npm install
 npx vitest run
 npm run lint
 ```
 
-`npm test` runs Vitest in watch mode. The integration tests build a throwaway site with the real `@nera-static/core` in a temp directory; the highlighter tests run the same fixtures against highlight.js, Shiki and `none`.
+`npm run test:watch` runs Vitest in watch mode. `npm run lint` runs [`nera-stan`](https://www.npmjs.com/package/@nera-static/stan), the Nera style check. The integration tests build a throwaway site with the real `@nera-static/core` in a temp directory; the highlighter tests run the same fixtures against highlight.js, Shiki and `none`.
+
+## 🤝 Contributing
+
+See the [Nera contributing guide](https://github.com/seebaermichi/nera/blob/main/CONTRIBUTING.md) and the [style guide](https://nera.js.org/docs/style-guide/).
 
 ## 📦 License
 
-MIT
+MIT, see [LICENSE](LICENSE).
