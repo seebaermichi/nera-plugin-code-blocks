@@ -1,4 +1,7 @@
-import { load } from 'cheerio'
+import {
+    childNodesOf, closestElement, elementsIn, getAttribute, parseFragment, replaceNode, serializeFragment,
+    textContentOf,
+} from '@nera-static/plugin-utils/dom'
 import { parseFence } from './fence.js'
 import { renderBlock } from './render-block.js'
 
@@ -6,9 +9,11 @@ import { renderBlock } from './render-block.js'
 // keep markdown-it's markup, and a block inside `.nera-code` (a second run, or
 // another plugin's markup) is skipped.
 
+const isBlock = (element) => (getAttribute(element, 'class') ?? '').split(/\s+/).includes('nera-code')
+
 /**
  * Cheap pre-check, so pages without a fenced block with a language are
- * returned as they are, without a cheerio parse.
+ * returned as they are, without being parsed.
  *
  * @param {unknown} content
  */
@@ -29,25 +34,24 @@ export function hasCodeBlock(content) {
 export async function rewriteHtml(content, context) {
     if (!hasCodeBlock(content)) return content
 
-    const $ = load(content, null, false)
+    const fragment = parseFragment(content)
     const jobs = []
 
-    $('pre').each((_, pre) => {
-        const $pre = $(pre)
-        if ($pre.closest('.nera-code').length > 0) return
+    for (const pre of elementsIn(fragment)) {
+        if (pre.tagName !== 'pre' || closestElement(pre, isBlock)) continue
 
-        const $children = $pre.children()
-        if ($children.length !== 1 || !$children.is('code')) return
+        const children = childNodesOf(pre).filter((child) => child.tagName)
+        if (children.length !== 1 || children[0].tagName !== 'code') continue
 
-        const fence = parseFence($children.attr('class'))
-        if (!fence) return
+        const fence = parseFence(getAttribute(children[0], 'class'))
+        if (!fence) continue
 
         // markdown-it ends every fenced block with a newline.
-        const code = $children.text().replace(/\n$/, '')
-        jobs.push(renderBlock({ ...fence, code }, context).then((html) => [$pre, html]))
-    })
+        const code = textContentOf(children[0]).replace(/\n$/, '')
+        jobs.push(renderBlock({ ...fence, code }, context).then((html) => [pre, html]))
+    }
 
     if (jobs.length === 0) return content
-    for (const [$pre, html] of await Promise.all(jobs)) $pre.replaceWith(html)
-    return $.html()
+    for (const [pre, html] of await Promise.all(jobs)) replaceNode(pre, childNodesOf(parseFragment(html)))
+    return serializeFragment(fragment)
 }

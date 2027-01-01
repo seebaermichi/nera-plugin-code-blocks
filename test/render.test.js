@@ -236,3 +236,49 @@ describe('config in the markup (slice 2)', () => {
         expect(out).toContain('>&lt;Copy&gt;</button>')
     })
 })
+
+describe('what rewriteHtml reads and leaves alone', () => {
+    const pre = (code, className = 'language-js') => `<pre><code class="${className}">${code}</code></pre>`
+    const untouched = async (html) => expect(await rewrite(html)).toBe(html)
+
+    it.each([
+        ['text with entities', '<p title="a &amp; b">&amp; &lt; &nbsp;</p>\n', '\n<p>b</p>'],
+        ['a table', '<table><thead><tr><th>A</th></tr></thead></table>\n', ''],
+        ['an inline svg', '<svg viewBox="0 0 1 1"><path d="M0 0"></path></svg>', '<!-- end -->'],
+        ['a list item around it', '<ul><li>', '</li></ul>'],
+        ['a template around it', '<template>', '</template>'],
+    ])('keeps the markup around a block byte for byte: %s', async (_, before, after) => {
+        const block = await rewrite(pre('a()\n'))
+        expect(block).toMatch(/^<div class="nera-code">/)
+        expect(await rewrite(before + pre('a()\n') + after)).toBe(before + block + after)
+    })
+
+    it('processes a <pre> with text or a comment beside its one <code>', async () => {
+        for (const extra of ['text', '<!-- note -->']) {
+            const html = `<pre>${extra}<code class="language-js">a()</code></pre>`
+            expect($(await rewrite(html))('.nera-code')).toHaveLength(1)
+        }
+    })
+
+    it('leaves a <pre> with a second element alone', async () => {
+        await untouched('<pre><code class="language-js">a()</code><b>x</b></pre>')
+    })
+
+    it('reads HTML inside <code> as its text', async () => {
+        expect($(await rewrite(pre('<b>a</b>()')))('code').text()).toBe('a()')
+    })
+
+    it('keeps $& and $1 in the code', async () => {
+        expect($(await rewrite(pre('x.replace(y, "$&amp;$1")')))('code').text()).toBe('x.replace(y, "$&$1")')
+    })
+
+    it('skips only blocks inside the exact class nera-code', async () => {
+        await untouched(`<div class="x nera-code y">${pre('a()')}</div>`)
+        expect($(await rewrite(`<div class="nera-code__x">${pre('a()')}</div>`))('.nera-code')).toHaveLength(1)
+    })
+
+    it('finds the language with a file name among other classes', async () => {
+        const out = $(await rewrite(pre('a()', 'foo language-js:x/y.js bar')))
+        expect(out('.nera-code__title').text()).toBe('x/y.js · js')
+    })
+})
